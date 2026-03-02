@@ -1,10 +1,10 @@
 #pragma once
 
-#include <QObject>                 // Qt 元对象系统（信号/槽）
-#include <QJsonObject>             // JSON 对象
-#include <QJsonArray>              // JSON 数组
-#include <QWebSocket>              // Qt WebSocket 客户端
-#include <QUrl>                    // URL
+#include <QObject>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QWebSocket>
+#include <QUrl>
 
 /*
  * DdzClient
@@ -24,41 +24,41 @@ class DdzClient final : public QObject
     Q_OBJECT
 
 public:
-    explicit DdzClient(QObject* parent = nullptr);                         // 构造
+    explicit DdzClient(QObject* parent = nullptr);  // 构造
 
     // ======================== 连接/断开 ========================
-    void connectToServer(const QUrl& wsUrl);                               // 连接到 WS（ws://host:port/ws?token=...）
-    void disconnectFromServer();                                           // 主动断开
+    void connectToServer(const QUrl& wsUrl);  // 连接到 WS（ws:；host:port/ws?token=...）
+    void disconnectFromServer();  // 主动断开
 
-    bool isConnected() const;                                              // 是否已连接
+    bool isConnected() const;  // 是否已连接
 
     // ======================== 发送指令 ========================
-    void sendJoin();                                                       // 加入匹配队列
-    void sendCancelMatch();                                                // 取消匹配
-    void sendReady();                                                      // 房间准备
-    void sendCall(int score);                                              // 叫/抢地主（0/1/2/3）
-    void sendPlay(const QList<int>& cardIds);                              // 出牌（cardIds 为 0~53）
-    void sendPass();                                                       // 不出
-    void sendLeave();                                                      // 离开房间（回到大厅）
+    void sendJoin();  // 加入匹配队列
+    void sendCancelMatch();  // 取消匹配
+    void sendReady();  // 房间准备
+    void sendCall(int score);  // 叫/抢地主（0/1/2/3）
+    void sendPlay(const QList<int>& cardIds);  // 出牌（cardIds 为 0~53）
+    void sendPass();  // 不出
+    void sendLeave();  // 离开房间（回到大厅）
 
 signals:
     // ======================== 连接状态 ========================
-    void sigConnected();                                                   // WS 已连接
-    void sigDisconnected();                                                // WS 已断开
-    void sigError(const QString& msg);                                     // 网络/协议错误
+    void sigConnected();  // WS 已连接
+    void sigDisconnected();  // WS 已断开
+    void sigError(const QString& msg);  // 网络/协议错误
 
     // ======================== 鉴权/大厅阶段（连接 & 排队 & 进房间） ========================
 
-    /**
-     * @brief WS 鉴权成功（服务器确认 token 有效）
-     * @param userId 服务器确认的当前用户 id
-     *
-     * 触发时机：
-     *  - QWebSocket 连接成功后，服务端解析 token 成功会下发 {"type":"authed","user_id":...}
-     *
-     * UI常见动作：
-     *  - 登录窗口关闭 / 进入大厅界面 / 启用“开始匹配”按钮
-     */
+      /**
+       * @brief WS 鉴权成功（服务器确认 token 有效）
+       * @param userId 服务器确认的当前用户 id
+       *
+       * 触发时机：
+       *  - QWebSocket 连接成功后，服务端解析 token 成功会下发 {"type":"authed","user_id":...}
+       *
+       * UI常见动作：
+       *  - 登录窗口关闭 / 进入大厅界面 / 启用“开始匹配”按钮
+       */
     void sigAuthed(qint64 userId);
 
     /**
@@ -152,6 +152,14 @@ signals:
     void sigReadyFail(const QString& msg);
 
     /**
+     * @brief 断线重连握手成功（服务端确认该 token 仍在房间内）
+     * @param roomId 房间 id
+     * @param seat 本玩家 seat
+     * @param phase 当前阶段（waiting_ready|dealt|bidding|playing|finished）
+     */
+    void sigReconnectOk(int roomId, int seat, const QString& phase);
+
+    /**
      * @brief 断线重连状态快照（可选实现：恢复局面）
      * @param state 服务端下发的 JSON 原始对象（字段由服务端决定）
      *
@@ -167,25 +175,29 @@ signals:
      */
     void sigReconnectState(const QJsonObject& state);
 
+    // ======================== 在线状态（断线/上线广播） ========================
+    void sigPlayerOffline(int roomId, int seat, qint64 userId, const QString& detail);  // 某玩家离线
+    void sigPlayerOnline(int roomId, int seat, qint64 userId);  // 某玩家上线
+
 
     // ======================== 发牌/叫分/出牌阶段（房间内进行中） ========================
 
-    /**
-     * @brief 发牌消息（通常每个玩家各自收到自己的手牌，底牌可能同样下发）
-     * @param roomId 房间 id
-     * @param seat  服务器标识“这份手牌属于哪个 seat”（通常等于自己的 seat）
-     * @param hand  本玩家手牌列表（元素是 0~53 的牌 id，代表具体哪一张牌）
-     * @param bottom 底牌 3 张（0~53）——有的服务端会在发牌时就下发，有的会等地主确定后再下发
-     * @param handCounts 三家当前手牌数量（长度=3，索引=seat）。如果服务端未提供可能为空。
-     *
-     * 对应服务端消息（示例）：
-     *  - {"type":"deal","room_id":X,"seat":S,"hand":[...],"bottom":[...], ...}
-     *
-     * UI常见动作：
-     *  - 进入“发牌动画”：中心牌堆逐张飞向三家
-     *  - 自己逐张翻开加入手牌；对手只增加背面牌数量
-     *  - 每张落手播放一次发牌音效
-     */
+      /**
+       * @brief 发牌消息（通常每个玩家各自收到自己的手牌，底牌可能同样下发）
+       * @param roomId 房间 id
+       * @param seat  服务器标识“这份手牌属于哪个 seat”（通常等于自己的 seat）
+       * @param hand  本玩家手牌列表（元素是 0~53 的牌 id，代表具体哪一张牌）
+       * @param bottom 底牌 3 张（0~53）——有的服务端会在发牌时就下发，有的会等地主确定后再下发
+       * @param handCounts 三家当前手牌数量（长度=3，索引=seat）。如果服务端未提供可能为空。
+       *
+       * 对应服务端消息（示例）：
+       *  - {"type":"deal","room_id":X,"seat":S,"hand":[...],"bottom":[...], ...}
+       *
+       * UI常见动作：
+       *  - 进入“发牌动画”：中心牌堆逐张飞向三家
+       *  - 自己逐张翻开加入手牌；对手只增加背面牌数量
+       *  - 每张落手播放一次发牌音效
+       */
     void sigDeal(int roomId, int seat,
         const QList<int>& hand,
         const QList<int>& bottom,
@@ -370,28 +382,28 @@ signals:
 
 private:
     // 发送一个 JSON 对象（内部统一出口，避免重复）
-    void sendJson(const QJsonObject& obj);                                 // 发送 JSON
+    void sendJson(const QJsonObject& obj);  // 发送 JSON
 
     // 解析服务端消息并分发信号
-    void handleServerMessage(const QString& text);                         // 处理 WS 文本消息
+    void handleServerMessage(const QString& text);  // 处理 WS 文本消息
 
 private:
-    QWebSocket m_ws;                                                       // WebSocket 客户端
+    QWebSocket m_ws;  // WebSocket 客户端
 
     // ======================== 轻量“上下文” ========================
     // 服务端失败统一使用 {"type":"error","msg":...}，
     // 因此客户端需要记住“上一条主动请求”来把 error 映射成 join_fail/cancel_fail 等信号。
-    enum class LastReq                                                     // 最近一次请求类型
+    enum class LastReq  // 最近一次请求类型
     {
-        None,                                                              // 无
-        Join,                                                              // join
-        CancelMatch,                                                       // cancel_match
-        Ready,                                                             // ready
-        Call,                                                              // call
-        Play,                                                              // play
-        Pass,                                                              // pass
-        Leave                                                              // leave
+        None,  // 无
+        Join,  // join
+        CancelMatch,  // cancel_match
+        Ready,  // ready
+        Call,  // call
+        Play,  // play
+        Pass,  // pass
+        Leave  // leave
     };
 
-    LastReq m_lastReq = LastReq::None;                                     // 默认无
+    LastReq m_lastReq = LastReq::None;  // 默认无
 };

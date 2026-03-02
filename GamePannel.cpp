@@ -52,6 +52,9 @@ GamePannel::GamePannel(const QString& host,int port,const QString& username,cons
     // ======================== 9) 倒计时 ========================
     this->initUserTicking();                                              // 用户倒计时窗口
 
+    // ======================== 9.5) 断线重连 UI/Timer ========================
+    this->initReconnectUi();                                              // 遮罩 + 自动重连定时器
+
     // ======================== 10) 动画/拖选/事件过滤 ========================
     this->m_animation = new Animation(this);                              // 动画特效
     this->m_dragActive = false;                                           // 拖选未激活
